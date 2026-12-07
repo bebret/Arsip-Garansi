@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% set nav = 'items' %}
+{% block title %}{{ item.name }} · Arsip Garansi{% endblock %}
+
+{% macro rel_days(item) -%}
+  {% if item.days_left < 0 %}lewat {{ -item.days_left }} hari
+  {% elif item.days_left == 0 %}berakhir hari ini
+  {% else %}{{ item.days_left }} hari lagi{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<p class="crumbs"><a href="/items">Semua barang</a></p>
+
+<div class="detail-head">
+  <div>
+    <h1>{{ item.name }}</h1>
+    <p class="muted">
+      {{ item.brand or 'Tanpa merek' }}{% if item.store %} &middot; dibeli di {{ item.store }}{% endif %}
+      {% if item.price_idr %} &middot; Rp{{ '{:,}'.format(item.price_idr).replace(',', '.') }}{% endif %}
+    </p>
+  </div>
+  <span class="status status-{{ item.status }}">
+    <span class="status-dot" aria-hidden="true"></span>{{ item.status.replace('_', ' ') }}
+  </span>
+</div>
+<p class="detail-actions no-print">
+  <a class="btn-secondary" href="/items/{{ item.id }}/card">Kartu garansi</a>
+</p>
+
+<dl class="facts">
+  <div>
+    <dt>Tanggal beli</dt>
+    <dd class="mono">{{ item.purchase_date.isoformat() }}</dd>
+  </div>
+  <div>
+    <dt>Durasi garansi</dt>
+    <dd>{{ item.warranty_months }} bulan</dd>
+  </div>
+  <div>
+    <dt>Berakhir</dt>
+    <dd class="mono">{{ item.end_date.isoformat() }}</dd>
+  </div>
+  <div>
+    <dt>Sisa waktu</dt>
+    <dd>{{ rel_days(item) }}</dd>
+  </div>
+</dl>
+
+{% if item.terms_text %}
+<section class="panel">
+  <div class="panel-head"><h2>Syarat garansi tersimpan</h2></div>
+  <p class="prewrap prose">{{ item.terms_text }}</p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head"><h2>Medianya</h2></div>
+  <div class="media-grid">
+    {% for kind, label, hint in [
+      ('photo', 'Foto barang', 'Tampak barangnya.'),
+      ('invoice', 'Invoice', 'Bukti pembelian online.'),
+      ('receipt', 'Struk', 'Bukti pembelian di toko.')
+    ] %}
+    <div class="media-slot">
+      <h3>{{ label }}</h3>
+      {% if item[kind + '_path'] %}
+        <img class="receipt" src="/items/{{ item.id }}/{{ kind }}-file" alt="{{ label }} {{ item.name }}">
+      {% else %}
+        <p class="muted small">{{ hint }} Belum ada file.</p>
+      {% endif %}
+      <form method="post" action="/items/{{ item.id }}/{{ kind }}" enctype="multipart/form-data" class="upload">
+        <label for="f-{{ kind }}" class="small">{{ 'Ganti' if item[kind + '_path'] else 'Unggah' }} {{ label|lower }} (JPEG, PNG, atau WebP, maks. 5 MB)</label>
+        <div class="upload-row">
+          <input id="f-{{ kind }}" type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
+          <button type="submit" class="btn-secondary">Unggah</button>
+        </div>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Ubah barang</h2>
+    <p class="muted small">Mengubah teks syarat akan menghitung ulang data pencarian Airi.</p>
+  </div>
+  <form method="post" action="/items/{{ item.id }}" class="form">
+    <div class="field span-2">
+      <label for="e-name">Nama barang</label>
+      <input id="e-name" name="name" type="text" value="{{ item.name }}" required maxlength="200">
+    </div>
+    <div class="field">
+      <label for="e-brand">Merek</label>
+      <input id="e-brand" name="brand" type="text" value="{{ item.brand or '' }}" maxlength="200">
+    </div>
+    <div class="field">
+      <label for="e-store">Toko</label>
+      <input id="e-store" name="store" type="text" value="{{ item.store or '' }}" maxlength="200">
+    </div>
+    <div class="field">
+      <label for="e-date">Tanggal beli</label>
+      <input id="e-date" name="purchase_date" type="date" value="{{ item.purchase_date.isoformat() }}" required>
+    </div>
+    <div class="field">
+      <label for="e-months">Garansi (bulan)</label>
+      <input id="e-months" name="warranty_months" type="number" min="0" max="1200"
+             value="{{ item.warranty_months }}" required inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="e-price">Harga (Rp)</label>
+      <input id="e-price" name="price_idr" type="text" inputmode="numeric" value="{{ item.price_idr or '' }}">
+    </div>
+    <div class="field span-all">
+      <label for="e-terms">Syarat garansi</label>
+      <textarea id="e-terms" name="terms_text" rows="6">{{ item.terms_text or '' }}</textarea>
+    </div>
+    <div class="field span-all">
+      <label for="e-notes">Catatan</label>
+      <textarea id="e-notes" name="notes" rows="2">{{ item.notes or '' }}</textarea>
+    </div>
+    <div class="form-actions span-all">
+      <button type="submit" class="btn-primary">Simpan perubahan</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel danger-zone">
+  <div class="panel-head">
+    <h2>Hapus barang</h2>
+    <p class="muted small">Struk dan data pencariannya ikut terhapus. Tindakan ini tidak bisa dibatalkan.</p>
+  </div>
+  <form method="post" action="/items/{{ item.id }}/delete"
+        onsubmit="return confirm('Hapus {{ item.name }} beserta struk dan data pencariannya?')">
+    <button type="submit" class="btn-danger">Hapus {{ item.name }}</button>
+  </form>
+</section>
+{% endblock %}

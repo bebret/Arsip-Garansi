@@ -1,0 +1,4 @@
+# Dependensi berat/ML + torch dipasang terpisah supaya layer download model
+# tidak ikut batal ketika dependensi aplikasi berubah.
+sentence-transformers==3.3.1
+pgvector==0.3.6

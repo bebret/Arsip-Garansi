@@ -1,0 +1,18 @@
+# Override KHUSUS lokal (Windows). Jangan dipakai di server.
+# Compose otomatis memuat file ini bersama docker-compose.yml.
+services:
+  app:
+    volumes:
+      - ./app:/app
+      - receipts:/data/receipts
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+
+  grafana:
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  prometheus:
+    ports:
+      - "127.0.0.1:9090:9090"

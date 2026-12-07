@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% set nav = 'items' %}
+{% block title %}Kartu garansi {{ item.name }} · Arsip Garansi{% endblock %}
+
+{% macro rel_days(item) -%}
+  {% if item.days_left < 0 %}lewat {{ -item.days_left }} hari
+  {% elif item.days_left == 0 %}berakhir hari ini
+  {% else %}{{ item.days_left }} hari lagi{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<p class="crumbs no-print">
+  <a href="/items/{{ item.id }}">&larr; Kembali ke {{ item.name }}</a>
+</p>
+
+<div class="card-actions no-print">
+  <button type="button" class="btn-primary" onclick="window.print()">Cetak / simpan PDF</button>
+  <p class="muted small">Halaman ini tanpa sidebar dan navigasi saat dicetak.</p>
+</div>
+
+<article class="warranty-card">
+  <header class="wc-head">
+    <div>
+      <p class="wc-kicker">Kartu garansi</p>
+      <h1>{{ item.name }}</h1>
+      <p class="muted">
+        {{ item.brand or 'Tanpa merek' }}{% if item.store %} &middot; dibeli di {{ item.store }}{% endif %}
+      </p>
+    </div>
+    <span class="status status-{{ item.status }}">
+      <span class="status-dot" aria-hidden="true"></span>{{ item.status.replace('_', ' ') }}
+    </span>
+  </header>
+
+  <dl class="facts">
+    <div><dt>Tanggal beli</dt><dd class="mono">{{ item.purchase_date.isoformat() }}</dd></div>
+    <div><dt>Durasi garansi</dt><dd>{{ item.warranty_months }} bulan</dd></div>
+    <div><dt>Berakhir</dt><dd class="mono">{{ item.end_date.isoformat() }}</dd></div>
+    <div><dt>Sisa waktu</dt><dd>{{ rel_days(item) }}</dd></div>
+  </dl>
+
+  {% if item.price_idr %}
+  <p class="wc-line"><strong>Harga</strong> Rp{{ '{:,}'.format(item.price_idr).replace(',', '.') }}</p>
+  {% endif %}
+  {% if item.notes %}
+  <p class="wc-line"><strong>Catatan</strong> {{ item.notes }}</p>
+  {% endif %}
+
+  {% if item.terms_text %}
+  <h2 class="wc-sub">Syarat garansi</h2>
+  <p class="prewrap prose">{{ item.terms_text }}</p>
+  {% endif %}
+
+  {% if item.receipt_path or item.invoice_path %}
+  <div class="wc-media">
+    {% if item.receipt_path %}
+    <figure><img src="/items/{{ item.id }}/receipt-file" alt="Struk {{ item.name }}"><figcaption>Struk</figcaption></figure>
+    {% endif %}
+    {% if item.invoice_path %}
+    <figure><img src="/items/{{ item.id }}/invoice-file" alt="Invoice {{ item.name }}"><figcaption>Invoice</figcaption></figure>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <footer class="wc-foot">
+    <span>Disimpan oleh {{ owner.display_name }} ({{ owner.email }})</span>
+    <span class="mono">Arsip Garansi &middot; {{ item.updated_at.strftime('%Y-%m-%d') }}</span>
+  </footer>
+</article>
+{% endblock %}

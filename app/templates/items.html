@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% set nav = 'items' %}
+{% block title %}Barang · Arsip Garansi{% endblock %}
+
+{% macro badge(status) -%}
+  <span class="status status-{{ status }}">
+    <span class="status-dot" aria-hidden="true"></span>{{ status.replace('_', ' ') }}
+  </span>
+{%- endmacro %}
+
+{% macro rel_days(item) -%}
+  {% if item.days_left < 0 %}lewat {{ -item.days_left }} hari
+  {% elif item.days_left == 0 %}berakhir hari ini
+  {% else %}{{ item.days_left }} hari lagi{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Barang</h1>
+    <p class="muted small">
+      {% if total %}
+        {{ total }} barang tersimpan
+      {% else %}
+        Belum ada barang tersimpan.
+      {% endif %}
+    </p>
+  </div>
+  <div class="head-actions">
+    {% if total %}
+    <a class="btn-secondary" href="/items/export.csv">Ekspor CSV</a>
+    {% endif %}
+    <a class="btn-primary" href="/items/new">Tambah barang</a>
+  </div>
+</div>
+
+{% if total %}
+<section class="stats" aria-label="Ringkasan garansi">
+  <a class="stat" href="/items?status=aktif">
+    <span class="stat-n">{{ counts.aktif }}</span>
+    <span class="stat-l">aktif</span>
+  </a>
+  <a class="stat stat-warn" href="/items?status=segera_habis">
+    <span class="stat-n">{{ counts.segera_habis }}</span>
+    <span class="stat-l">segera habis</span>
+  </a>
+  <a class="stat stat-bad" href="/items?status=habis">
+    <span class="stat-n">{{ counts.habis }}</span>
+    <span class="stat-l">habis</span>
+  </a>
+  <div class="stat stat-next">
+    {% if upcoming %}
+      <span class="stat-n mono">{{ upcoming.end_date.isoformat() }}</span>
+      <span class="stat-l">berikutnya &middot; {{ upcoming.name }}</span>
+    {% else %}
+      <span class="stat-n">&mdash;</span>
+      <span class="stat-l">tidak ada yang aktif</span>
+    {% endif %}
+  </div>
+</section>
+
+{% if counts.segera_habis %}
+<p class="flash warn" role="status">
+  {{ counts.segera_habis }} garansi habis dalam 30 hari.
+  <a href="/items?status=segera_habis">Lihat</a>
+</p>
+{% endif %}
+
+{% if max_bucket %}
+<section class="panel panel-tight" aria-label="Sebaran akhir garansi">
+  <div class="panel-head"><h2>Berakhir dalam 12 bulan</h2></div>
+  <div class="chart">
+    {% for b in buckets %}
+    <div class="bar" title="{{ b.label }} {{ b.year }}: {{ b.count }} barang">
+      <span class="bar-value">{{ b.count or '' }}</span>
+      {% if b.count %}<span class="bar-fill" style="height: {{ (b.count / max_bucket * 100)|round(1) }}%"></span>{% endif %}
+      <span class="bar-label">{{ b.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel digest" aria-labelledby="digest-title">
+  <div class="panel-head">
+    <h2 id="digest-title">Ringkasan Airi</h2>
+    <p class="muted small">Apa yang perlu diperhatikan dari arsipmu sekarang.</p>
+  </div>
+  <p class="digest-text" id="digest-text" aria-live="polite">
+    {{ summary_text }}
+  </p>
+  <button type="button" class="btn-secondary" id="digest-btn"
+    data-has-llm="{{ 'true' if llm_enabled else 'false' }}">
+    {{ 'Perbarui ringkasan' if llm_enabled else 'Muat ulang ringkasan' }}
+  </button>
+</section>
+
+<form method="get" action="/items" class="toolbar" role="search">
+  {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+  <input type="search" name="q" value="{{ query }}" placeholder="Cari nama, merek, toko, atau isi syarat…"
+         aria-label="Cari barang">
+  <input type="hidden" name="sort" value="{{ sort }}" data-sort-field>
+
+  {# Menu sendiri, bukan <select>: daftar <select> dirender OS dan tidak bisa diatur. #}
+  <details class="menu" id="sort-menu">
+    <summary aria-label="Urutkan barang">{{ sort_labels[sort] }}</summary>
+    <div class="menu-list" role="menu">
+      {% for key, label in sort_labels.items() %}
+      <a role="menuitem" href="{{ items_href(query, status_filter, key) }}"
+         {% if sort == key %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+  </details>
+
+  <button type="submit" class="btn-secondary">Terapkan</button>
+  {% if query or status_filter or sort != 'berakhir' %}
+  <a class="btn-quiet" href="/items">Reset</a>
+  {% endif %}
+</form>
+
+<div class="filters" role="group" aria-label="Saring berdasarkan status">
+  <a class="chip" href="{{ items_href(query, None, sort) }}"
+     {% if not status_filter %}aria-current="true"{% endif %}>Semua <span class="chip-n">{{ total }}</span></a>
+  {% for key, label in [('aktif','Aktif'), ('segera_habis','Segera habis'), ('habis','Habis')] %}
+  <a class="chip" href="{{ items_href(query, key, sort) }}"
+     {% if status_filter == key %}aria-current="true"{% endif %}>{{ label }}
+     <span class="chip-n">{{ counts[key] }}</span></a>
+  {% endfor %}
+</div>
+
+{% if items %}
+<table class="items">
+  <thead>
+    <tr>
+      <th scope="col">Barang</th>
+      <th scope="col" class="col-store">Toko</th>
+      <th scope="col" class="col-end">Berakhir</th>
+      <th scope="col">Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr data-status="{{ item.status }}">
+      <td class="cell-name">
+        <a href="/items/{{ item.id }}">{{ item.name }}</a>
+        <span class="sub">
+          {{ item.brand if item.brand else 'Tanpa merek' }} &middot; garansi {{ item.warranty_months }} bln
+        </span>
+      </td>
+      <td class="col-store">{{ item.store or '—' }}</td>
+      <td class="col-end">
+        <span class="mono">{{ item.end_date.isoformat() }}</span>
+        <span class="sub">{{ rel_days(item) }}</span>
+      </td>
+      <td>{{ badge(item.status) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">
+  <h2>Tidak ada yang cocok</h2>
+  <p>Coba kata kunci lain atau reset filternya. Barang yang belum kamu tambahkan tidak akan muncul di sini.</p>
+  <a class="btn-secondary" href="/items">Reset filter</a>
+</div>
+{% endif %}
+{% else %}
+<div class="empty">
+  <h2>Belum ada barang</h2>
+  <p>Tambahkan barang pertamamu: nama, tanggal beli, dan durasi garansi. Status garansi langsung muncul di sini.</p>
+  <a class="btn-primary" href="/items/new">Tambah barang</a>
+</div>
+{% endif %}
+{% endblock %}

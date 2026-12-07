@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% set nav = 'login' %}
+{% block title %}Masuk · Arsip Garansi{% endblock %}
+{% block content %}
+<div class="gate">
+  <div class="gate-intro">
+    <h1>Barang rusak, garansinya entah di mana.</h1>
+    <p class="lede">
+      Simpan tanggal beli, durasi garansi, foto struk, dan syarat klaim di satu tempat.
+      Status garansi dihitung otomatis, dan Airi menjawab pertanyaanmu soal syarat klaim.
+    </p>
+    <ul class="gate-points">
+      <li>Status <strong>aktif</strong>, <strong>segera habis</strong>, atau <strong>habis</strong> untuk tiap barang.</li>
+      <li>Foto struk hanya bisa dibuka oleh pemilik akunnya.</li>
+      <li>Pertanyaan dijawab hanya dari arsipmu sendiri.</li>
+    </ul>
+  </div>
+
+  <div class="gate-form">
+    <h2>Masuk</h2>
+    <p class="muted small">Belum punya akun? <a href="/register">Daftar dulu</a>.</p>
+    <form method="post" action="/login" class="stack">
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" name="email" autocomplete="username" required
+             {% if error %}aria-invalid="true"{% endif %}>
+
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" name="password" autocomplete="current-password" required
+             {% if error %}aria-invalid="true"{% endif %}>
+
+      <button type="submit" class="btn-primary btn-block">Masuk</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

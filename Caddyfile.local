@@ -1,0 +1,19 @@
+:80 {
+	encode zstd gzip
+
+	# /metrics hanya untuk jaringan internal Docker (Prometheus), tidak pernah publik.
+	handle /metrics {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy app:8000
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

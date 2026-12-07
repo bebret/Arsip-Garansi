@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fbfaf6">
+  <title>{% block title %}Arsip Garansi{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css?v={{ asset_v() }}">
+</head>
+<body>
+  <a class="skip" href="#main">Lewati ke isi</a>
+
+  <header class="topbar">
+    <a class="brand" href="/">{% block brand %}Arsip Garansi{% endblock %}</a>
+    <nav aria-label="Navigasi utama">
+      {% if user %}
+        <a href="/items" {% if nav == 'items' %}aria-current="page"{% endif %}>Barang</a>
+        <a href="/ask" {% if nav == 'ask' %}aria-current="page"{% endif %}>Tanya</a>
+        <span class="who">{{ user.display_name }}</span>
+        <form method="post" action="/logout" class="inline">
+          <button type="submit" class="btn-quiet">Keluar</button>
+        </form>
+      {% else %}
+        <a href="/login" {% if nav == 'login' %}aria-current="page"{% endif %}>Masuk</a>
+        <a href="/register" class="nav-cta">Daftar</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="page" id="main">
+    {% if message %}<p class="flash ok" role="status">{{ message }}</p>{% endif %}
+    {% if error %}<p class="flash bad" role="alert">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

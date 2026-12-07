@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% set nav = 'ask' %}
+{% block title %}Tanya {{ assistant.assistant_name }} · Arsip Garansi{% endblock %}
+{% block content %}
+<div class="ask-layout">
+  <div class="avatar-card" id="avatar-card">
+    <div class="avatar-wrap">
+      <canvas id="live2d-canvas" aria-label="Avatar {{ assistant.assistant_name }}"></canvas>
+      <div id="avatar-fallback" class="avatar-fallback">
+        <span class="avatar-initial">{{ assistant.assistant_name[:1] }}</span>
+        <p class="muted small">Avatar butuh WebGL. Chat tetap bisa dipakai.</p>
+      </div>
+    </div>
+    <div class="avatar-meta">
+      <strong>{{ assistant.assistant_name }}</strong>
+      <span class="tag">{{ 'LLM aktif' if assistant.llm_enabled else 'mode template' }}</span>
+    </div>
+  </div>
+
+  <section class="ask-main">
+    <div class="ask-head">
+      <h1>Tanya soal garansi</h1>
+      {% if turns %}
+      <form method="post" action="/ask/clear" class="inline">
+        <button type="submit" class="btn-quiet">Mulai ulang</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="chat" id="chat" aria-live="polite">
+      {% if not turns %}
+      <div class="bubble assistant">
+        <p class="bubble-meta">{{ assistant.assistant_name }}</p>
+        <p class="prewrap">Halo. Tanya apa saja soal garansi barang yang kamu simpan: status, sisa waktu, atau isi syarat klaimnya. Kalau di luar itu, aku akan bilang tidak bisa.</p>
+      </div>
+      {% endif %}
+      {% for turn in turns %}
+      <div class="bubble {{ turn.role }}">
+        <p class="bubble-meta">
+          {{ 'Kamu' if turn.role == 'user' else assistant.assistant_name }}
+          {% if turn.mode %}<span class="tag tag-{{ turn.mode }}">{{ turn.mode.replace('_', ' ') }}</span>{% endif %}
+        </p>
+        <p class="prewrap">{{ turn.text | plain_markdown }}</p>
+        {% if turn.sources %}
+        <details class="bubble-sources">
+          <summary>Sumber ({{ turn.sources|length }})</summary>
+          <ul>
+            {% for chunk in turn.sources %}
+            <li><strong>{{ chunk.get('name', '') }}</strong> {{ chunk.get('content', '')[:200] }}</li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <form method="post" action="/ask" class="composer" id="ask-form">
+      <label class="sr-only" for="question">Pertanyaan</label>
+      <textarea id="question" name="question" rows="2" required maxlength="500"
+        placeholder="Tulis pertanyaanmu…">{{ question or '' }}</textarea>
+      <button type="submit" id="ask-submit" class="btn-primary">Kirim</button>
+    </form>
+
+    <div class="side-note ask-hints">
+      <p class="muted small">{{ assistant.assistant_name }} hanya menjawab dari arsip garansimu sendiri.</p>
+      <ul class="examples">
+        <li><button type="button" class="example" data-q="garansi apa yang masih aktif bulan ini?">Garansi apa yang masih aktif bulan ini?</button></li>
+        <li><button type="button" class="example" data-q="barang apa yang garansinya segera habis?">Barang apa yang garansinya segera habis?</button></li>
+        <li><button type="button" class="example" data-q="kalau layar retak ditanggung nggak?">Kalau layar retak ditanggung nggak?</button></li>
+        <li><button type="button" class="example" data-q="syarat klaim apa saja?">Syarat klaim apa saja?</button></li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/vendor/pixi.min.js" defer></script>
+<script src="/static/vendor/live2dcubismcore.min.js" defer></script>
+<script src="/static/vendor/pixi-live2d-display.min.js" defer></script>
+<script src="/static/live2d/avatar.js?v={{ asset_v() }}" defer
+  data-model="{{ assistant.assistant_avatar }}"
+  data-name="{{ assistant.assistant_name }}"></script>
+<script src="/static/ask.js?v={{ asset_v() }}" defer></script>
+{% endblock %}

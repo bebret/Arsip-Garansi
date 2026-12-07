@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% set nav = 'items' %}
+{% block title %}Tambah barang · Arsip Garansi{% endblock %}
+
+{% block content %}
+<p class="crumbs"><a href="/items">&larr; Semua barang</a></p>
+
+<section class="panel">
+  <div class="panel-head">
+    <h1>Tambah barang</h1>
+    <p class="muted small">Nama, tanggal beli, dan durasi garansi wajib. Foto barang, invoice, dan struk bisa menyusul.</p>
+  </div>
+  <form method="post" action="/items" class="form" id="add-form" enctype="multipart/form-data">
+    {% if llm_enabled %}
+    <div class="field span-all extract-box">
+      <label for="f-extract">Isi otomatis dari foto</label>
+      <div class="upload-row">
+        <input id="f-extract" type="file" name="extract_file" accept="image/jpeg,image/png,image/webp">
+        <button type="button" class="btn-secondary" id="extract-btn">Baca gambar</button>
+      </div>
+      <p class="hint">Unggah foto barang, invoice pembelian online, atau struk. Airi mengisi nama, merek, toko,
+        tanggal, harga, dan syarat garansi; periksa hasilnya sebelum menyimpan.</p>
+    </div>
+    {% endif %}
+    <div class="field span-2">
+      <label for="f-name">Nama barang</label>
+      <input id="f-name" name="name" type="text" required maxlength="200" placeholder="Contoh: Laptop Asus ZenBook 14">
+    </div>
+    <div class="field">
+      <label for="f-brand">Merek</label>
+      <input id="f-brand" name="brand" type="text" maxlength="200">
+    </div>
+    <div class="field">
+      <label for="f-store">Toko</label>
+      <input id="f-store" name="store" type="text" maxlength="200">
+    </div>
+    <div class="field">
+      <label for="f-date">Tanggal beli</label>
+      <input id="f-date" name="purchase_date" type="date" required>
+    </div>
+    <div class="field">
+      <label for="f-months">Garansi (bulan)</label>
+      <input id="f-months" name="warranty_months" type="number" min="0" max="1200" value="12" required
+             inputmode="numeric" aria-describedby="f-months-hint">
+      <p class="hint" id="f-months-hint">Isi 0 kalau tanpa garansi.</p>
+    </div>
+    <div class="field">
+      <label for="f-price">Harga (Rp)</label>
+      <input id="f-price" name="price_idr" type="text" inputmode="numeric" placeholder="Opsional">
+    </div>
+    <div class="field span-all">
+      <label for="f-terms">Syarat garansi</label>
+      <textarea id="f-terms" name="terms_text" rows="4"
+        placeholder="Tempel dari struk atau kartu garansi. Pisahkan paragraf dengan baris kosong."></textarea>
+      <p class="hint">Teks ini yang dipakai Airi untuk menjawab pertanyaan soal klaim.</p>
+    </div>
+    <div class="field span-all">
+      <label for="f-notes">Catatan</label>
+      <textarea id="f-notes" name="notes" rows="2" placeholder="Opsional"></textarea>
+    </div>
+
+    <div class="field span-all media-field">
+      <label for="f-photo">Foto barang (opsional)</label>
+      <input id="f-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+    </div>
+    <div class="field span-all media-field">
+      <label for="f-invoice">Invoice pembelian online (opsional)</label>
+      <input id="f-invoice" name="invoice" type="file" accept="image/jpeg,image/png,image/webp">
+    </div>
+    <div class="field span-all media-field">
+      <label for="f-receipt">Struk (opsional)</label>
+      <input id="f-receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/webp">
+      <p class="hint">JPEG, PNG, atau WebP, maks. 5 MB per file.</p>
+    </div>
+
+    <div class="form-actions span-all">
+      <button type="submit" class="btn-primary">Simpan barang</button>
+      <a class="btn-quiet" href="/items">Batal</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/items.js?v={{ asset_v() }}" defer></script>
+{% endblock %}
