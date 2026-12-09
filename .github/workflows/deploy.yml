@@ -8,8 +8,9 @@ jobs:
   deploy:
     runs-on: self-hosted
     steps:
-      - name: Pull & Rebuild Docker
+      - name: Force Sync & Rebuild Docker
         working-directory: "C:/Arsip Garansi/Arsip-Garansi-main/Arsip-Garansi-main"
         run: |
-          git pull origin main
+          git fetch origin main
+          git reset --hard origin/main
           & "C:\Program Files\Docker\Docker\resources\bin\docker.exe" compose up -d --build
