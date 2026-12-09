@@ -85,6 +85,27 @@ Catatan: dokumen API DeepSeek sudah menghentikan `deepseek-chat` dan `deepseek-v
 Nama model yang berlaku sekarang `deepseek-flash` dan `deepseek-v4-pro`.
 Tanpa kunci, `/ask` tetap menjawab lewat template deterministik.
 
+### Pencarian web (Tavily)
+
+Airi bisa mencari di luar arsip lewat **Tavily**, API pencarian yang dirancang untuk
+LLM. Butuh kunci gratis (1.000 pencarian/bulan): buat di
+<https://app.tavily.com>, lalu isi `TAVILY_API_KEY` di `.env`. Tanpa kunci, fitur web
+otomatis mati dan `/ask` kembali menjawab dari arsip + template. Dua tempat yang
+memakainya:
+
+- **`/ask`** — arsip tetap dipakai lebih dulu. Web baru dicari kalau tidak ada
+  barang/potongan syarat yang cocok, atau user memintanya ("cari di web",
+  "ketentuan resmi", "garansi resmi"). Jawaban menyertakan link sumber, dan mode
+  jawabannya `web`/`web_template`.
+- **Form barang** — tombol **"Cari ketentuan garansi di web"** di dekat textarea
+  syarat garansi (tambah maupun edit). Server mencari berdasarkan nama + merek,
+  lalu mengisi textarea (dan durasi bulan di form tambah). Hasilnya tetap harus
+  diperiksa user sebelum disimpan.
+
+Matikan dengan `WEB_SEARCH_ENABLED=false` kalau demo harus jalan tanpa internet.
+Catatan: API DeepSeek **tidak** punya fitur browsing; yang mencari adalah Tavily,
+lalu hasilnya dikirim ke DeepSeek sebagai konteks.
+
 ### Guardrail (7 lapis, `app/guardrails.py`)
 
 Guardrail jalan di dalam aplikasi, jadi berlaku juga untuk AIRI/DeepSeek maupun mode
@@ -92,8 +113,10 @@ template — bukan bergantung pada prompt model.
 
 1. **Scope gate** — pertanyaan di luar garansi (minta kode, politik, crypto, SQL,
    permintaan kredensial, data pengguna lain) ditolak sebelum LLM dipanggil.
-2. **Grounding wajib** — kalau tidak ada satu pun barang/potongan syarat yang cocok,
-   jawaban "datanya belum cukup" dan `sources` kosong.
+2. **Grounding wajib** — jawaban harus berpijak pada arsip atau hasil pencarian web.
+   Kalau arsip tidak memuat jawabannya, web dicari dulu (topik garansi saja); kalau
+   web juga kosong, jawaban "datanya belum cukup" dan `sources` kosong. Hasil web
+   tetap diperlakukan sebagai data eksternal dan dibersihkan dari prompt-injection.
 3. **Prompt contract** — system prompt melarang mengarang tanggal/syarat, memberi
    nasihat hukum/keuangan/medis, atau membahas data pengguna lain.
 4. **Isolasi data** — konteks dibangun dari koneksi ber-RLS; `user_id` tidak pernah
@@ -118,6 +141,9 @@ Uji guardrail: `tests/test_guardrails.py` (10 kasus, termasuk injection dan data
 | `EMBEDDING_MODEL` / `EMBEDDING_DIM` | Model + dimensi; harus 384 (kolom `vector(384)`) |
 | `ASSISTANT_NAME` / `ASSISTANT_AVATAR` | Nama + path model Live2D karakter di `/ask` |
 | `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL` | Opsional. Kosong = jawaban template |
+| `TAVILY_API_KEY` | Kunci Tavily untuk pencarian web; kosong = fitur web mati |
+| `WEB_SEARCH_ENABLED` | Saklar fitur web; `false` = offline |
+| `WEB_SEARCH_MAX_RESULTS` | Jumlah hasil web yang dipakai (default 5) |
 | `SEED_PASSWORD` | Password akun uji & load test |
 | `DOMAIN` | `localhost` saat lokal, domain asli di VPS |
 | `CADDY_CONFIG` | `Caddyfile.local` (HTTP :80) atau `Caddyfile` (HTTPS otomatis) |
@@ -196,20 +222,24 @@ kunci pertanyaan, dan pemecahan chunk.
 | POST/PUT/DELETE | `/api/items[/{id}]` | CRUD barang (tulis ulang chunk + embedding) |
 | POST | `/api/items/{id}/receipt` | Unggah foto struk (JPEG/PNG/WebP ≤5 MB) |
 | GET | `/api/items/{id}/receipt` | Ambil foto struk (terautentikasi) |
+| POST | `/items/terms-suggest` | `{name, brand}` → `{terms_text, warranty_months, sources[]}` dari web |
 | POST | `/api/ask` | `{question}` → `{answer, sources[], mode}` |
 
 Halaman HTML: `/login`, `/register`, `/items`, `/items/{id}`, `/ask`.
 
 ## Kustomisasi query Grafana
 
-Nama label container di cAdvisor mengikuti nama project Compose. Kalau panel CPU/RAM
-kosong, cek label aslinya di Prometheus:
+Panel CPU/RAM memakai metrik proses app (`process_cpu_seconds_total`,
+`process_resident_memory_bytes`) supaya tetap terisi di Docker Desktop, yang membuat
+cAdvisor hanya melihat cgroup root (`id="/"`) dan gagal membaca layer container.
+
+Kalau demo di Linux/VPS dan ingin metrik container dari cAdvisor, ganti query-nya di
+`monitoring/grafana/dashboards/warranty.json`:
 
 ```
-container_cpu_usage_seconds_total{name=~".*app.*"}
+sum(rate(container_cpu_usage_seconds_total{name=~".*app.*"}[1m]))
+sum(container_memory_working_set_bytes{name=~".*app.*"}) / 1024 / 1024
 ```
-
-Sesuaikan `name=~...` di `monitoring/grafana/dashboards/warranty.json` bila perlu.
 
 ## Troubleshooting
 
@@ -221,6 +251,10 @@ Sesuaikan `name=~...` di `monitoring/grafana/dashboards/warranty.json` bila perl
   startup akan gagal dengan pesan jelas kalau tidak cocok.
 - **Panel Grafana kosong:** jalankan `docker compose run --rm load_test`, lalu pastikan
   target `app` dan `cadvisor` `UP` di Prometheus.
+- **CPU/RAM kosong di Docker Desktop:** normal — cAdvisor tidak bisa membaca layer
+  Docker Desktop (log `layerdb ... no such file`). Dashboard memakai metrik proses app,
+  jadi panel tetap terisi. Di Linux/VPS cAdvisor tetap bisa dipakai (lihat bagian
+  Kustomisasi query Grafana).
 
 ## Deploy ke VPS
 

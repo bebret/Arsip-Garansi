@@ -52,7 +52,14 @@
       <label for="f-terms">Syarat garansi</label>
       <textarea id="f-terms" name="terms_text" rows="4"
         placeholder="Tempel dari struk atau kartu garansi. Pisahkan paragraf dengan baris kosong."></textarea>
-      <p class="hint">Teks ini yang dipakai Airi untuk menjawab pertanyaan soal klaim.</p>
+      {% if web_search_enabled %}
+      <div class="upload-row">
+        <button type="button" class="btn-secondary" id="terms-suggest-btn"
+          data-name-input="f-name" data-brand-input="f-brand"
+          data-terms-input="f-terms" data-months-input="f-months">Cari ketentuan garansi di web</button>
+      </div>
+      {% endif %}
+      <p class="hint">Teks ini yang dipakai Airi untuk menjawab pertanyaan soal klaim. Kalau belum tahu syaratnya, tombol di atas mencarinya dari nama/merek barang.</p>
     </div>
     <div class="field span-all">
       <label for="f-notes">Catatan</label>

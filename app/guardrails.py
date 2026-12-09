@@ -60,6 +60,32 @@ def is_out_of_scope(question: str) -> bool:
     return any(pattern.search(question) for pattern in _OUT_OF_SCOPE_RE)
 
 
+# Topik yang boleh diteruskan ke pencarian web: seputar garansi/klaim barang.
+_WARRANTY_TOPIC_RE = re.compile(
+    r"\b(?:garansi|klaim|ditanggung|tanggungan|menanggung|retak|rusak|kerusakan|"
+    r"cacat|servis|service|tukar|refund|pengembalian|ketentuan|syarat|berlaku|"
+    r"struk|nota|invoice|faktur|distributor|resmi|pabrik|baterai|layar|engsel|mati)\b",
+    re.IGNORECASE,
+)
+
+# Permintaan eksplisit untuk mencari di luar arsip, walau arsip punya data.
+_WEB_INTENT_RE = re.compile(
+    r"(?:\b(?:cari|carikan|search|googling|browsing)\b.*\b(?:web|internet|google|online)\b)"
+    r"|(?:\b(?:menurut|di)\s+(?:web|internet|google)\b)"
+    r"|(?:\b(?:ketentuan|syarat)\s+(?:resmi|umum|pabrik)\b)"
+    r"|(?:\bgaransi\s+resmi\b)",
+    re.IGNORECASE,
+)
+
+
+def is_warranty_topic(question: str) -> bool:
+    return bool(_WARRANTY_TOPIC_RE.search(question or ""))
+
+
+def wants_web(question: str) -> bool:
+    return bool(_WEB_INTENT_RE.search(question or ""))
+
+
 def strip_injection(text: str | None) -> str:
     """Netralkan instruksi yang menyamar sebagai data pada teks user.
 
@@ -120,3 +146,26 @@ def is_ungrounded(answer: str) -> bool:
     if any(marker in lower for marker in _HEDGE_MARKERS):
         return True
     return len(text) > 2000
+
+
+# Frasa yang menandakan jawaban lokal mengaku datanya tidak ada di arsip.
+# Dipakai untuk memicu pencarian web setelah jawaban lokal disusun.
+_MISSING_CONTEXT_MARKERS = (
+    "tidak tersedia di konteks",
+    "tidak tersedia dalam konteks",
+    "tidak ada di konteks",
+    "tidak ada dalam konteks",
+    "tidak disebutkan di konteks",
+    "tidak tercantum di konteks",
+    "tidak ditemukan di konteks",
+    "hanya label barang",
+    "tidak ada informasi",
+    "belum tersedia",
+    "datanya tidak tersedia",
+    "data tersebut tidak tersedia",
+)
+
+
+def answer_admits_missing_context(answer: str) -> bool:
+    lower = (answer or "").lower()
+    return any(marker in lower for marker in _MISSING_CONTEXT_MARKERS)

@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_base_url: str = "https://api.openai.com/v1"
 
+    # Pencarian web lewat Tavily. Kosong = fitur web mati (jawaban dari arsip saja).
+    tavily_api_key: str = ""
+    web_search_enabled: bool = True
+    web_search_max_results: int = 5
+
     # Karakter asisten. Default: Hiyori, avatar bawaan stage-web AIRI.
     # Alternatif: /static/live2d/haru/haru_greeter_t03.model3.json (sample Live2D Haru).
     assistant_name: str = "Airi"

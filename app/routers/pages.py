@@ -15,10 +15,12 @@ from sqlalchemy.exc import IntegrityError
 
 import chatlog
 import guardrails
+from ai import websearch
 from ai.answer import compose_answer
 from ai.digest import build_summary, deterministic_summary
 from ai.extract import ExtractUnavailable, extract_from_image, llm_enabled
 from ai.retrieval import search_chunks, status_by_filter
+from ai.terms import TermsUnavailable, suggest_terms
 from auth import (
     COOKIE_NAME,
     CurrentUser,
@@ -31,10 +33,10 @@ from config import get_settings
 from db import SessionLocal, rls_session
 from ratelimit import client_key, login_limiter
 from routers.auth import set_auth_cookie
-from schemas import ItemIn
+from schemas import ItemIn, TermsSuggestIn
 from services import items as items_service
 from services import receipts as receipts_service
-from warranty import ALL_STATUSES, detect_status_filter
+from warranty import ALL_STATUSES, detect_status_filter, is_time_question
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
@@ -376,11 +378,35 @@ async def item_extract(
     return JSONResponse(fields)
 
 
+@router.post("/items/terms-suggest")
+def item_terms_suggest(
+    payload: TermsSuggestIn,
+    user: CurrentUser | None = Depends(optional_user),
+):
+    """Cari ketentuan garansi di web berdasarkan nama/merek, untuk mengisi textarea.
+
+    Didefinisikan sebelum "/items/{item_id}" supaya tidak tertangkap route itu.
+    """
+    if user is None:
+        return JSONResponse({"detail": "Login diperlukan"}, status_code=401)
+    try:
+        return JSONResponse(suggest_terms(payload.name, payload.brand or ""))
+    except TermsUnavailable as exc:
+        logger.info("pencarian syarat garansi gagal: %s", exc)
+        return JSONResponse({"detail": str(exc)}, status_code=503)
+
+
 @router.get("/items/new")
 def item_new_page(request: Request, user: CurrentUser | None = Depends(optional_user)):
     if user is None:
         return _redirect("/login")
-    return _render(request, "item_new.html", user, llm_enabled=llm_enabled())
+    return _render(
+        request,
+        "item_new.html",
+        user,
+        llm_enabled=llm_enabled(),
+        web_search_enabled=websearch.enabled(),
+    )
 
 
 @router.get("/items/{item_id}")
@@ -391,7 +417,9 @@ def item_page(request: Request, item_id: uuid.UUID, user: CurrentUser | None = D
         item = items_service.get_item(session, item_id)
     if item is None:
         return _redirect("/items?error=" + quote("Barang tidak ditemukan."))
-    return _render(request, "item.html", user, item=item)
+    return _render(
+        request, "item.html", user, item=item, web_search_enabled=websearch.enabled()
+    )
 
 
 @router.post("/items/{item_id}")
@@ -485,6 +513,7 @@ def ask_page(request: Request, user: CurrentUser | None = Depends(optional_user)
         turns=chatlog.load(request.cookies.get(chatlog.COOKIE_NAME)),
         question="",
         assistant=settings,
+        web_search_enabled=websearch.enabled(),
     )
 
 
@@ -499,29 +528,35 @@ def ask_submit(
     question = question.strip()
     turns = chatlog.load(request.cookies.get(chatlog.COOKIE_NAME))
 
+    # Sama seperti /api/ask: daftar status hanya untuk pertanyaan waktu/status.
+    # Kalau selalu diambil, "semua barang" membuat web fallback tidak pernah jalan.
+    statuses = detect_status_filter(question)
+    time_question = is_time_question(question)
     with rls_session(user.id) as session:
-        status_items = status_by_filter(session, detect_status_filter(question))
+        status_items = status_by_filter(session, statuses) if (time_question or statuses) else []
         chunks = search_chunks(session, question)
 
-    answer, mode = compose_answer(
+    answer, mode, web_results = compose_answer(
         question, status_items, chunks, persona_name=settings.assistant_name
     )
     logger.info(
         "ask user=%s mode=%s sources=%d question=%r",
         user.email,
         mode,
-        len(status_items) + len(chunks),
+        len(status_items) + len(chunks) + len(web_results),
         question[:120],
     )
 
+    if mode.startswith("refused"):
+        sources = []
+    elif mode.startswith("web"):
+        sources = chatlog.make_web_sources(web_results)
+    else:
+        sources = chatlog.make_sources(chunks)
+
     turns.append(chatlog.Turn(role="user", text=guardrails.sanitize_question(question)))
     turns.append(
-        chatlog.Turn(
-            role="assistant",
-            text=answer,
-            mode=mode,
-            sources=[] if mode.startswith("refused") else chatlog.make_sources(chunks),
-        )
+        chatlog.Turn(role="assistant", text=answer, mode=mode, sources=sources)
     )
 
     response = _render(
@@ -531,6 +566,7 @@ def ask_submit(
         turns=turns,
         question="",
         assistant=settings,
+        web_search_enabled=websearch.enabled(),
     )
     response.set_cookie(
         chatlog.COOKIE_NAME,

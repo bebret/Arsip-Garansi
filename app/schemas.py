@@ -65,13 +65,19 @@ class AskIn(BaseModel):
 
 
 class SourceOut(BaseModel):
-    item_id: uuid.UUID
+    item_id: uuid.UUID | None = None
     name: str
     chunk_index: int | None = None
     snippet: str
+    url: str | None = None
 
 
 class AskOut(BaseModel):
     answer: str
     sources: list[SourceOut]
     mode: str
+
+
+class TermsSuggestIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    brand: str | None = Field(default=None, max_length=200)

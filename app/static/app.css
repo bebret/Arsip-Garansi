@@ -888,6 +888,7 @@ table.items tbody tr:hover td:first-child { padding-left: var(--s-2); }
   border: 1px solid var(--rule);
 }
 .tag-llm, .tag-template { background: var(--accent-wash); color: var(--accent); border-color: color-mix(in oklch, var(--accent) 20%, transparent); }
+.tag-web, .tag-web_template { background: var(--ok-wash); color: var(--ok); border-color: color-mix(in oklch, var(--ok) 22%, transparent); }
 .tag-refused_scope, .tag-refused_no_data { background: var(--bad-wash); color: var(--bad); border-color: color-mix(in oklch, var(--bad) 20%, transparent); }
 
 .bubble-sources { margin-top: var(--s-2); font-size: 13px; }

@@ -68,8 +68,8 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "CPU container app (core)",
-      "description": "Pemakaian CPU container app dalam satuan core (1 core = 1 CPU penuh).",
+      "title": "CPU proses app (core)",
+      "description": "Pemakaian CPU proses app dalam satuan core (1 core = 1 CPU penuh).",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
@@ -89,15 +89,15 @@
         {
           "refId": "A",
           "legendFormat": "app — core",
-          "expr": "sum(rate(container_cpu_usage_seconds_total{name=~\".*app.*\"}[1m]))"
+          "expr": "sum(rate(process_cpu_seconds_total{job=\"app\"}[1m]))"
         }
       ]
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "RAM container app (MiB)",
-      "description": "Working set memori container app dalam MiB.",
+      "title": "RAM proses app (MiB)",
+      "description": "Resident memory proses app dalam MiB.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
@@ -117,7 +117,7 @@
         {
           "refId": "A",
           "legendFormat": "app — MiB",
-          "expr": "sum(container_memory_working_set_bytes{name=~\".*app.*\"}) / 1024 / 1024"
+          "expr": "process_resident_memory_bytes{job=\"app\"} / 1024 / 1024"
         }
       ]
     }

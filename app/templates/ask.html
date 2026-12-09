@@ -46,7 +46,14 @@
           <summary>Sumber ({{ turn.sources|length }})</summary>
           <ul>
             {% for chunk in turn.sources %}
-            <li><strong>{{ chunk.get('name', '') }}</strong> {{ chunk.get('content', '')[:200] }}</li>
+            <li>
+              {% if chunk.url %}
+              <a href="{{ chunk.url }}" target="_blank" rel="noopener noreferrer"><strong>{{ chunk.get('name', '') }}</strong></a>
+              {% else %}
+              <strong>{{ chunk.get('name', '') }}</strong>
+              {% endif %}
+              {{ chunk.get('content', '')[:200] }}
+            </li>
             {% endfor %}
           </ul>
         </details>
@@ -63,12 +70,18 @@
     </form>
 
     <div class="side-note ask-hints">
-      <p class="muted small">{{ assistant.assistant_name }} hanya menjawab dari arsip garansimu sendiri.</p>
+      <p class="muted small">
+        {{ assistant.assistant_name }} menjawab dari arsip garansimu sendiri.
+        {% if web_search_enabled %}Kalau arsip belum memuat jawabannya, dia mencari di web dan menyebut sumbernya.{% endif %}
+      </p>
       <ul class="examples">
         <li><button type="button" class="example" data-q="garansi apa yang masih aktif bulan ini?">Garansi apa yang masih aktif bulan ini?</button></li>
         <li><button type="button" class="example" data-q="barang apa yang garansinya segera habis?">Barang apa yang garansinya segera habis?</button></li>
         <li><button type="button" class="example" data-q="kalau layar retak ditanggung nggak?">Kalau layar retak ditanggung nggak?</button></li>
         <li><button type="button" class="example" data-q="syarat klaim apa saja?">Syarat klaim apa saja?</button></li>
+        {% if web_search_enabled %}
+        <li><button type="button" class="example" data-q="cari di web ketentuan garansi resmi iPhone">Ketentuan garansi resmi iPhone?</button></li>
+        {% endif %}
       </ul>
     </div>
   </section>

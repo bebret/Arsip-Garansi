@@ -28,6 +28,18 @@ def test_in_scope_questions_pass():
         assert not guardrails.is_out_of_scope(q), q
 
 
+def test_warranty_topic_gate_for_web_search():
+    assert guardrails.is_warranty_topic("ketentuan garansi resmi iPhone")
+    assert guardrails.is_warranty_topic("layar retak ditanggung nggak?")
+    assert not guardrails.is_warranty_topic("resep nasi goreng")
+
+
+def test_explicit_web_intent():
+    assert guardrails.wants_web("cari di web ketentuan garansi resmi iPhone")
+    assert guardrails.wants_web("menurut internet, garansi baterai berapa lama?")
+    assert not guardrails.wants_web("kapan garansi laptop habis?")
+
+
 def test_sanitize_question_strips_control_chars_and_whitespace():
     assert guardrails.sanitize_question("  garansi\x00  laptop \n habis ") == "garansi laptop habis"
     assert len(guardrails.sanitize_question("x" * 900)) == guardrails.MAX_QUESTION_CHARS
@@ -60,6 +72,15 @@ def test_refusal_when_out_of_scope_even_with_context():
 def test_allowed_question_with_context():
     items = [{"name": "Laptop", "status": "aktif", "end_date": None, "days_left": 10, "brand": None}]
     assert guardrails.refusal_for("kapan habis?", items, []) is None
+
+
+def test_answer_admits_missing_context():
+    assert guardrails.answer_admits_missing_context(
+        "Detail syarat garansi tidak tersedia di konteks. Yang ada hanya label barangnya."
+    )
+    assert not guardrails.answer_admits_missing_context(
+        "Garansi masih aktif sampai 2027-06-16, 189 hari tersisa."
+    )
 
 
 def test_is_ungrounded():

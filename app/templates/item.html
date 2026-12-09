@@ -114,6 +114,14 @@
     <div class="field span-all">
       <label for="e-terms">Syarat garansi</label>
       <textarea id="e-terms" name="terms_text" rows="6">{{ item.terms_text or '' }}</textarea>
+      {% if web_search_enabled %}
+      <div class="upload-row">
+        <button type="button" class="btn-secondary" id="terms-suggest-btn"
+          data-name-input="e-name" data-brand-input="e-brand"
+          data-terms-input="e-terms">Cari ketentuan garansi di web</button>
+      </div>
+      {% endif %}
+      <p class="hint">Kalau belum tahu syaratnya, tombol di atas mencarinya dari nama/merek barang.</p>
     </div>
     <div class="field span-all">
       <label for="e-notes">Catatan</label>
@@ -135,4 +143,8 @@
     <button type="submit" class="btn-danger">Hapus {{ item.name }}</button>
   </form>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/items.js?v={{ asset_v() }}" defer></script>
 {% endblock %}

@@ -35,13 +35,20 @@ def ask(
     status_items = status_by_filter(session, statuses) if (time_question or statuses) else []
     chunks = search_chunks(session, question)
 
-    answer, mode = compose_answer(
+    answer, mode, web_results = compose_answer(
         question, status_items, chunks, persona_name=settings.assistant_name
     )
 
     # Penolakan tidak boleh membocorkan potongan data apa pun sebagai "sumber".
     if mode.startswith("refused"):
         return AskOut(answer=answer, sources=[], mode=mode)
+
+    if mode.startswith("web"):
+        sources = [
+            SourceOut(name=result["title"], snippet=result["content"][:280], url=result["url"])
+            for result in web_results
+        ]
+        return AskOut(answer=answer, sources=sources, mode=mode)
 
     sources: list[SourceOut] = [
         SourceOut(

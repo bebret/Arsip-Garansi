@@ -25,14 +25,28 @@ class Turn:
 def _source_payload(chunk: dict) -> dict:
     """Hanya field JSON-safe yang disimpan di cookie."""
     snippet = str(chunk.get("content") or chunk.get("snippet") or "")
-    return {
+    payload = {
         "name": str(chunk.get("name") or "")[:80],
         "content": snippet[:MAX_SOURCE_CHARS],
     }
+    url = str(chunk.get("url") or "")[:300]
+    if url:
+        payload["url"] = url
+    return payload
 
 
 def make_sources(chunks: list[dict]) -> list[dict]:
     return [_source_payload(chunk) for chunk in chunks[:MAX_SOURCES]]
+
+
+def make_web_sources(results: list[dict]) -> list[dict]:
+    """Sumber web: judul + potongan + URL, dipakai di halaman /ask."""
+    return [
+        _source_payload(
+            {"name": result.get("title"), "content": result.get("content"), "url": result.get("url")}
+        )
+        for result in results[:MAX_SOURCES]
+    ]
 
 
 def load(raw: str | None) -> list[Turn]:
