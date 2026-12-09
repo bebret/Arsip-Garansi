@@ -1,0 +1,15 @@
+name: Deploy Arsip-Garansi to PC
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Pull & Rebuild Docker
+        working-directory: "C:/Arsip Garansi/Arsip-Garansi-main/Arsip-Garansi-main"
+        run: |
+          git pull origin main
+          docker compose up -d --build
