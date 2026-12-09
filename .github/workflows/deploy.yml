@@ -12,4 +12,4 @@ jobs:
         working-directory: "C:/Arsip Garansi/Arsip-Garansi-main/Arsip-Garansi-main"
         run: |
           git pull origin main
-          docker compose up -d --build
+          & "C:\Program Files\Docker\Docker\resources\bin\docker.exe" compose up -d --build
