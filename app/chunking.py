@@ -50,7 +50,8 @@ def build_chunks(row) -> list[str]:
         part for part in [row["name"], row["brand"], row["store"], row["notes"]] if part
     ).strip()
     chunks = [identity] if identity else []
-    chunks.extend(_pack_paragraphs(row["terms_text"]))
+    chunks.extend(_pack_paragraphs(row.get("terms_text")))
+    chunks.extend(_pack_paragraphs(row.get("manual_text")))
     seen: set[str] = set()
     unique: list[str] = []
     for chunk in chunks:

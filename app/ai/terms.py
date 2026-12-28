@@ -9,10 +9,12 @@ akhir. Teks tetap diperiksa user sebelum disimpan.
 import json
 import logging
 import re
+import time
 
 import httpx
 
 import guardrails
+import metrics
 from ai import websearch
 from config import get_settings
 
@@ -176,6 +178,7 @@ def _extract_with_llm(name: str, brand: str, results: list[dict]) -> tuple[str |
             },
         ],
     }
+    started = time.perf_counter()
     try:
         response = httpx.post(
             url,
@@ -188,6 +191,8 @@ def _extract_with_llm(name: str, brand: str, results: list[dict]) -> tuple[str |
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
         logger.warning("rangkuman syarat via LLM gagal, pakai potongan sumber: %s", exc)
         return None, None
+    finally:
+        metrics.LLM_REQUEST_SECONDS.observe(time.perf_counter() - started)
 
     try:
         raw = json.loads(_strip_fences(content))

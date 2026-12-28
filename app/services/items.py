@@ -33,10 +33,12 @@ BASE_COLUMNS = [
     items.c.warranty_months,
     items.c.price_idr,
     items.c.terms_text,
+    items.c.manual_text,
     items.c.notes,
     items.c.receipt_path,
     items.c.photo_path,
     items.c.invoice_path,
+    items.c.manual_path,
     items.c.created_at,
     items.c.updated_at,
     END_DATE_EXPR.label("end_date"),
@@ -54,10 +56,12 @@ _FIELDS = (
     "warranty_months",
     "price_idr",
     "terms_text",
+    "manual_text",
     "notes",
     "receipt_path",
     "photo_path",
     "invoice_path",
+    "manual_path",
     "created_at",
     "updated_at",
     "end_date",
@@ -201,12 +205,23 @@ def delete_item(session: Session, item_id: uuid.UUID) -> bool:
 
 
 def set_media(session: Session, item_id: uuid.UUID, kind: str, path: str | None) -> bool:
-    """kind: receipt | photo | invoice. RLS tetap menentukan baris mana yang bisa diubah."""
+    """kind: receipt | photo | invoice | manual. RLS tetap menentukan baris mana yang bisa diubah."""
     column = items.c[f"{kind}_path"]
     updated = session.execute(
         update(items)
         .where(items.c.id == item_id)
         .values({column: path, items.c.updated_at: func.now()})
+        .returning(items.c.id)
+    ).scalar_one_or_none()
+    return updated is not None
+
+
+def set_manual_text(session: Session, item_id: uuid.UUID, text: str | None) -> bool:
+    """Simpan teks hasil ekstraksi PDF; dipanggil setelah unggah dokumen garansi."""
+    updated = session.execute(
+        update(items)
+        .where(items.c.id == item_id)
+        .values({items.c.manual_text: text, items.c.updated_at: func.now()})
         .returning(items.c.id)
     ).scalar_one_or_none()
     return updated is not None

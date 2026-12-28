@@ -1,0 +1,113 @@
+apiVersion: 1
+
+# Contact point demo: webhook ke container alert_receiver (tanpa kunci eksternal).
+contactPoints:
+  - orgId: 1
+    name: alert-webhook
+    receivers:
+      - uid: alert_webhook_uid
+        type: webhook
+        settings:
+          url: http://alert_receiver:8080/alert
+          httpMethod: POST
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: alert-webhook
+    group_by:
+      - grafana_folder
+      - alertname
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 5m
+
+groups:
+  - orgId: 1
+    name: warranty_availability
+    folder: Arsip Garansi
+    interval: 30s
+    rules:
+      - uid: app_down_uid
+        title: Layanan app tidak merespons
+        condition: C
+        data:
+          # A: query Prometheus, target app harus UP (up{job="app"} == 1).
+          - refId: A
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasourceUid: prometheus
+            model:
+              datasource:
+                type: prometheus
+                uid: prometheus
+              editorMode: code
+              expr: 'up{job="app"}'
+              instant: true
+              legendFormat: ''
+              range: false
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          # B: ambil nilai terakhir.
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: []
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          # C: alert kalau nilainya < 1 (target down).
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 30s
+        annotations:
+          summary: Layanan app tidak merespons (up == 0)
+          description: Target Prometheus app:8000 tidak UP selama 30 detik. Cek container app.
+        labels:
+          severity: critical
+          service: app

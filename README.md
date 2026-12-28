@@ -106,6 +106,15 @@ Matikan dengan `WEB_SEARCH_ENABLED=false` kalau demo harus jalan tanpa internet.
 Catatan: API DeepSeek **tidak** punya fitur browsing; yang mencari adalah Tavily,
 lalu hasilnya dikirim ke DeepSeek sebagai konteks.
 
+### Dokumen garansi PDF
+
+Tiap barang bisa punya **dokumen garansi PDF** (manual/kartu garansi). Unggah dari
+form tambah barang atau dari halaman detail barang (slot "Dokumen garansi"). Server
+mengekstrak teksnya dengan `pypdf` ke `items.manual_text`, lalu teks itu ikut
+di-chunk + di-embed ke `item_chunks` sehingga pertanyaan di `/ask` bisa dijawab dari
+isi dokumen. PDF hasil scan (tanpa lapisan teks) ditolak — pakai fitur isi otomatis
+dari foto kartu garansi. Batas ukuran PDF 10 MB, halaman 40, teks 12.000 karakter.
+
 ### Guardrail (7 lapis, `app/guardrails.py`)
 
 Guardrail jalan di dalam aplikasi, jadi berlaku juga untuk AIRI/DeepSeek maupun mode
@@ -129,6 +138,32 @@ template — bukan bergantung pada prompt model.
    sumber + kutipan pertanyaan dicatat di log (tanpa rahasia).
 
 Uji guardrail: `tests/test_guardrails.py` (10 kasus, termasuk injection dan data user lain).
+
+### Metrik kustom & panel monitoring
+
+Selain metrik HTTP bawaan, `/metrics` mengekspos metrik AI/web:
+
+| Metrik | Arti |
+|--------|------|
+| `ask_requests_total{mode}` | Jumlah pertanyaan `/ask` per mode jawaban |
+| `llm_request_seconds` | Durasi panggilan LLM (histogram) |
+| `websearch_request_seconds` | Durasi pencarian web Tavily (histogram) |
+| `websearch_results` | Jumlah hasil per pencarian web (histogram) |
+
+Dashboard `monitoring/grafana/dashboards/warranty.json` punya 8 panel: 4 panel dasar
+(req/s, p95, CPU, RAM) ditambah **Mode jawaban AI**, **Latensi LLM p95**,
+**Latensi pencarian web p95**, dan **Respons HTTP 5xx (%)**.
+
+**Alerting** di-provision lewat `monitoring/grafana/provisioning/alerting/alert_rules.yaml`:
+aturan **"Layanan app tidak merespons"** (`up{job="app"} < 1` selama 30 detik) dikirim
+ke contact point webhook `http://alert_receiver:8080/alert`. Container
+`alert_receiver` (tanpa port publik) mencetak payload ke log. Demo:
+
+```bash
+docker compose stop app                 # tunggu ~1 menit, alert Firing di Grafana
+docker compose logs alert_receiver      # terlihat [alert] status=firing ...
+docker compose start app                # alert kembali Normal / resolved
+```
 
 ## Konfigurasi penting
 
@@ -225,6 +260,10 @@ kunci pertanyaan, dan pemecahan chunk.
 | POST | `/items/terms-suggest` | `{name, brand}` → `{terms_text, warranty_months, sources[]}` dari web |
 | POST | `/api/ask` | `{question}` → `{answer, sources[], mode}` |
 
+Media per barang: `photo`, `invoice`, `receipt` (JPEG/PNG/WebP ≤5 MB) dan `manual`
+(PDF dokumen garansi ≤10 MB, teks diekstrak + di-embed). Unggah lewat
+`POST /api/items/{id}/{kind}` atau form di halaman `/items/{id}`.
+
 Halaman HTML: `/login`, `/register`, `/items`, `/items/{id}`, `/ask`.
 
 ## Kustomisasi query Grafana
@@ -267,3 +306,9 @@ sum(container_memory_working_set_bytes{name=~".*app.*"}) / 1024 / 1024
 
 Alternatif tanpa domain/port publik: Cloudflare Tunnel ke service `app` (`cloudflared
 tunnel --url http://app:8000`), lalu tetap pakai JWT + RLS yang sama.
+
+## Deploy ke AWS EC2
+
+Panduan langkah demi langkah untuk pindah ke AWS (pakai credit, satu EC2 + Docker
+Compose, termasuk script `scripts/setup_ec2.sh` dan workflow
+`.github/workflows/deploy-aws.yml`) ada di **[AWS_DEPLOY.md](./AWS_DEPLOY.md)**.

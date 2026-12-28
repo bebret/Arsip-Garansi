@@ -56,7 +56,9 @@ class Item(Base):
     receipt_path: Mapped[str | None] = mapped_column(Text)
     photo_path: Mapped[str | None] = mapped_column(Text)
     invoice_path: Mapped[str | None] = mapped_column(Text)
+    manual_path: Mapped[str | None] = mapped_column(Text)
     terms_text: Mapped[str | None] = mapped_column(Text)
+    manual_text: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")

@@ -1,0 +1,31 @@
+name: Deploy ke AWS
+
+on:
+  workflow_dispatch:
+  # Setelah secrets siap dan tes manual berhasil, aktifkan deploy otomatis:
+  # push:
+  #   branches: [main]
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull & rebuild di EC2 via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.AWS_HOST }}
+          username: ${{ secrets.AWS_USER }}
+          key: ${{ secrets.AWS_SSH_KEY }}
+          command_timeout: 20m
+          script: |
+            set -e
+            cd ~/Arsip-Garansi
+            git pull origin main
+            docker compose run --rm migrate
+            docker compose up -d --build
+            docker compose restart grafana
+            docker compose ps

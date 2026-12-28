@@ -53,27 +53,50 @@
 </section>
 {% endif %}
 
+{% if item.manual_text %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>Isi dokumen garansi</h2>
+    <p class="muted small">Teks yang diekstrak dari PDF dan dipakai Airi untuk menjawab.</p>
+  </div>
+  <p class="prewrap prose">{{ item.manual_text[:2000] }}{% if item.manual_text|length > 2000 %}…{% endif %}</p>
+</section>
+{% endif %}
+
 <section class="panel">
   <div class="panel-head"><h2>Medianya</h2></div>
   <div class="media-grid">
     {% for kind, label, hint in [
       ('photo', 'Foto barang', 'Tampak barangnya.'),
       ('invoice', 'Invoice', 'Bukti pembelian online.'),
-      ('receipt', 'Struk', 'Bukti pembelian di toko.')
+      ('receipt', 'Struk', 'Bukti pembelian di toko.'),
+      ('manual', 'Dokumen garansi', 'Manual atau kartu garansi PDF.')
     ] %}
     <div class="media-slot">
       <h3>{{ label }}</h3>
       {% if item[kind + '_path'] %}
+        {% if kind == 'manual' %}
+        <p><a class="btn-secondary" href="/items/{{ item.id }}/manual-file" target="_blank" rel="noopener">Buka PDF</a></p>
+        {% else %}
         <img class="receipt" src="/items/{{ item.id }}/{{ kind }}-file" alt="{{ label }} {{ item.name }}">
+        {% endif %}
       {% else %}
         <p class="muted small">{{ hint }} Belum ada file.</p>
       {% endif %}
       <form method="post" action="/items/{{ item.id }}/{{ kind }}" enctype="multipart/form-data" class="upload">
+        {% if kind == 'manual' %}
+        <label for="f-{{ kind }}" class="small">{{ 'Ganti' if item[kind + '_path'] else 'Unggah' }} {{ label|lower }} (PDF, maks. 10 MB)</label>
+        <div class="upload-row">
+          <input id="f-{{ kind }}" type="file" name="file" accept="application/pdf" required>
+          <button type="submit" class="btn-secondary">Unggah</button>
+        </div>
+        {% else %}
         <label for="f-{{ kind }}" class="small">{{ 'Ganti' if item[kind + '_path'] else 'Unggah' }} {{ label|lower }} (JPEG, PNG, atau WebP, maks. 5 MB)</label>
         <div class="upload-row">
           <input id="f-{{ kind }}" type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
           <button type="submit" class="btn-secondary">Unggah</button>
         </div>
+        {% endif %}
       </form>
     </div>
     {% endfor %}

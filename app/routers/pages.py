@@ -326,6 +326,7 @@ async def items_create(
     photo: UploadFile | None = None,
     invoice: UploadFile | None = None,
     receipt: UploadFile | None = None,
+    manual: UploadFile | None = None,
     user: CurrentUser | None = Depends(optional_user),
 ):
     if user is None:
@@ -342,7 +343,7 @@ async def items_create(
             session,
             user.id,
             item["id"],
-            {"photo": photo, "invoice": invoice, "receipt": receipt},
+            {"photo": photo, "invoice": invoice, "receipt": receipt, "manual": manual},
         )
     if errors:
         return _redirect(

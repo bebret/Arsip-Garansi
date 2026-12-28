@@ -7,10 +7,12 @@ Guardrail berlapis (lihat guardrails.py):
 """
 
 import logging
+import time
 
 import httpx
 
 import guardrails
+import metrics
 from ai import websearch
 from config import get_settings
 
@@ -100,6 +102,7 @@ def _call_llm(question: str, context: str, system_prompt: str = SYSTEM_PROMPT) -
     }
     headers = {"Authorization": f"Bearer {settings.llm_api_key}"}
     logger.info("llm request model=%s chars=%d", settings.llm_model, len(context))
+    started = time.perf_counter()
     try:
         response = httpx.post(url, json=payload, headers=headers, timeout=45.0)
         response.raise_for_status()
@@ -108,6 +111,8 @@ def _call_llm(question: str, context: str, system_prompt: str = SYSTEM_PROMPT) -
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
         logger.warning("LLM gagal, memakai jawaban template: %s", exc)
         return None
+    finally:
+        metrics.LLM_REQUEST_SECONDS.observe(time.perf_counter() - started)
 
 
 def build_web_context(results: list[dict]) -> str:
@@ -163,6 +168,14 @@ def _should_search_web(question: str, status_items: list[dict], chunks: list[dic
     return min(chunk["distance"] for chunk in chunks) > WEAK_MATCH_DISTANCE
 
 
+def _finish(
+    answer: str, mode: str, web_results: list[dict]
+) -> tuple[str, str, list[dict]]:
+    """Catat metrik mode jawaban sekali per pertanyaan."""
+    metrics.ASK_REQUESTS.labels(mode=mode).inc()
+    return answer, mode, web_results
+
+
 def compose_answer(
     question: str,
     status_items: list[dict],
@@ -176,17 +189,17 @@ def compose_answer(
     question = guardrails.sanitize_question(question)
 
     if guardrails.is_out_of_scope(question):
-        return guardrails.REFUSAL_OUT_OF_SCOPE, "refused_scope", []
+        return _finish(guardrails.REFUSAL_OUT_OF_SCOPE, "refused_scope", [])
 
     if _should_search_web(question, status_items, chunks):
         results = websearch.search(question)
         if results:
             logger.info("web search dipakai: %d hasil", len(results))
             answer, mode = compose_web_answer(question, results, persona_name=persona_name)
-            return answer, mode, results
+            return _finish(answer, mode, results)
 
     if not guardrails.has_context(status_items, chunks):
-        return guardrails.REFUSAL_NO_DATA, "refused_no_data", []
+        return _finish(guardrails.REFUSAL_NO_DATA, "refused_no_data", [])
 
     context = build_context(status_items, chunks)
     if persona_name:
@@ -205,10 +218,10 @@ def compose_answer(
             if results:
                 logger.info("arsip kurang, lanjut web search: %d hasil", len(results))
                 answer, mode = compose_web_answer(question, results, persona_name=persona_name)
-                return answer, mode, results
-        return llm_answer, "llm", []
+                return _finish(answer, mode, results)
+        return _finish(llm_answer, "llm", [])
 
     if llm_answer:
         logger.warning("jawaban LLM ditolak guardrail (tidak berpijak konteks)")
 
-    return template_answer(question, status_items, chunks), "template", []
+    return _finish(template_answer(question, status_items, chunks), "template", [])

@@ -51,6 +51,18 @@ def test_identical_chunk_not_repeated():
     assert chunks == ["Garansi 24 bulan."]
 
 
+def test_manual_text_becomes_searchable_chunks():
+    chunks = build_chunks(
+        row(
+            terms_text="Garansi 24 bulan.",
+            manual_text="Baterai ditanggung 12 bulan.\n\nLayar retak tidak ditanggung.",
+        )
+    )
+    assert any("Baterai ditanggung" in chunk for chunk in chunks)
+    assert any("Layar retak" in chunk for chunk in chunks)
+    assert all(len(chunk) <= MAX_CHUNK_CHARS for chunk in chunks)
+
+
 def test_empty_fields_produce_no_empty_chunk():
     chunks = build_chunks(row(name="Kipas Angin", brand=None, store=None, terms_text="", notes=""))
     assert chunks == ["Kipas Angin"]

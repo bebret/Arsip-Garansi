@@ -12,10 +12,12 @@ dibatasi, dan prompt LLM tetap melarang mengikuti instruksi di dalam hasil.
 """
 
 import logging
+import time
 from urllib.parse import urlparse
 
 import httpx
 
+import metrics
 from config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,7 @@ def search(query: str, limit: int | None = None) -> list[dict]:
     if not query or not enabled():
         return []
     limit = max(1, min(limit or settings.web_search_max_results, 10))
+    started = time.perf_counter()
     try:
         response = httpx.post(
             TAVILY_URL,
@@ -59,6 +62,8 @@ def search(query: str, limit: int | None = None) -> list[dict]:
     except (httpx.HTTPError, ValueError) as exc:
         logger.warning("pencarian web gagal: %s", exc)
         return []
+    finally:
+        metrics.WEBSEARCH_REQUEST_SECONDS.observe(time.perf_counter() - started)
 
     results = []
     for item in payload.get("results", []):
@@ -67,7 +72,9 @@ def search(query: str, limit: int | None = None) -> list[dict]:
         result = _clean_result(item.get("title"), item.get("url"), item.get("content"))
         if result:
             results.append(result)
-    return results[:limit]
+    results = results[:limit]
+    metrics.WEBSEARCH_RESULTS.observe(len(results))
+    return results
 
 
 def _clean_url(url) -> str:

@@ -115,6 +115,15 @@ services:
     depends_on:
       - prometheus
 
+  alert_receiver:
+    image: python:3.12-slim
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/alert_receiver.py:/app/alert_receiver.py:ro
+    command: ["python", "-u", "/app/alert_receiver.py"]
+    expose:
+      - "8080"
+
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     restart: unless-stopped

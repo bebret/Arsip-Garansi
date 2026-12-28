@@ -5,9 +5,11 @@ garansi. LLM hanya memperhalus bahasanya, tidak menambah fakta.
 """
 
 import logging
+import time
 
 import httpx
 
+import metrics
 from config import get_settings
 from warranty import STATUS_HABIS, STATUS_SEGERA
 
@@ -73,6 +75,7 @@ def _call_llm(rows: list[dict]) -> str | None:
             {"role": "user", "content": f"DATA:\n{_data_block(rows)}\n\nBuat ringkasannya."},
         ],
     }
+    started = time.perf_counter()
     try:
         response = httpx.post(
             url,
@@ -85,6 +88,8 @@ def _call_llm(rows: list[dict]) -> str | None:
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
         logger.warning("ringkasan LLM gagal, pakai versi deterministik: %s", exc)
         return None
+    finally:
+        metrics.LLM_REQUEST_SECONDS.observe(time.perf_counter() - started)
 
 
 def build_summary(rows: list[dict]) -> tuple[str, str]:
